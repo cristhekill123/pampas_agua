@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pampas Agua IA</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+      body{font-family:Arial;margin:20px;background:#f7fafc}
+      .card{background:#fff;padding:20px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.06);max-width:900px;margin:auto}
+      .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+      label{font-weight:600}
+      input,select{width:100%;padding:8px;border-radius:6px;border:1px solid #cbd5e1}
+      .result{margin-top:18px;padding:12px;background:#ecfeff;border-left:4px solid #06b6d4}
+      table{width:100%;border-collapse:collapse}
+      th,td{padding:8px;border-bottom:1px solid #eee;text-align:left}
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>Residencia — Predicción del nivel del reservorio (Escuela Profesional de Sistemas)</h1>
+      <p class="hint">Rellena los valores manualmente o conecta sensores externos (pluviómetro, medidor de caudal, sensores de humedad) para datos automáticos.</p>
+      <form method="post">
+        <div class="grid">
+          <div>
+            <label>Lluvia (mm)</label>
+            <input name="rainfall" type="number" step="0.1" value="0">
+            <div class="hint">Medición en mm (pluviómetro o estimación local)</div>
+          </div>
+          <div>
+            <label>Temperatura (°C)</label>
+            <input name="temperature" type="number" step="0.1" value="20">
+          </div>
+          
+          <div>
+            <label>Nivel reservorio (%)</label>
+            <input name="reservoir_level" type="number" step="0.1" value="50">
+            <div class="hint">Nivel estimado del reservorio (sensor o estimación visual)</div>
+          </div>
+          <div>
+            <label>Días sin lluvia</label>
+            <input name="days_since_rain" type="number" step="1" value="0">
+          </div>
+          <div>
+            <label>Consumo estimado</label>
+            <select name="consumption">
+              <option value="0">Bajo</option>
+              <option value="1" selected>Medio</option>
+              <option value="2">Alto</option>
+            </select>
+          </div>
+          <div style="grid-column:span 3">
+            <label>Humedad del suelo (%)</label>
+            <input name="soil_moisture" type="number" step="0.1" value="50">
+            <div class="hint">Porcentaje de humedad del suelo (sensor o índice estimado)</div>
+          </div>
+        </div>
+        <div style="margin-top:12px">
+          <button type="submit">Predecir</button>
+        </div>
+      </form>
+
+      {% if result %}
+      <div class="result">
+        <div class="faucet-card">
+          <!-- Simple faucet SVG -->
+          <svg class="faucet-svg" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+            <g class="faucet-body"><path d="M48 18h-6V8a2 2 0 0 0-2-2H24a2 2 0 0 0-2 2v10h-6a2 2 0 0 0-2 2v8a10 10 0 0 0 10 10h22a2 2 0 0 0 2-2V20a2 2 0 0 0-2-2zM30 8h10v10H30V8z"/></g>
+          </svg>
+          <div class="water {{ flow_state }}" aria-hidden="true">
+            <div class="drop"></div>
+          </div>
+          <div class="pool-container">
+            <div class="pool" style="--surface: {{ 100 - pool_level }}%;">
+              <div class="water-level" style="height: {{ pool_level }}%;"></div>
+              <div class="water-surface" style="top: calc(100% - {{ pool_level }}%);"></div>
+            </div>
+          </div>
+          <div class="hint">Estado: <strong>{{ display_label or result.label }}</strong></div>
+        </div>
+        <h2>Resultado: {{ result.label }}</h2>
+        <p>Probabilidad: {{ (result.probability * 100)|round(2) }}%</p>
+        <p>Tendencia: {{ result.trend }}</p>
+
+        <h3>Contribuciones por característica</h3>
+        <table>
+          <thead><tr><th>Característica</th><th>Contribución</th><th>Valor normalizado</th></tr></thead>
+          <tbody>
+            {% for k,v in result.contributions.items() %}
+            <tr>
+              <td>{{ feature_labels.get(k, k) }}</td>
+              <td>{{ v|round(3) }}</td>
+              <td>{{ result.normalized[k]|round(3) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+
+        <h3>Proyección 4 días</h3>
+        <ul>
+          {% for f in result.future %}
+            <li>Día +{{ f.day }} — {{ f.label }} ({{ (f.probability * 100)|round(1) }}%)</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      <hr>
+      <h3>Predicciones recientes</h3>
+      <table>
+        <thead><tr><th>Fecha</th><th>Etiqueta</th><th>Prob</th><th>Tendencia</th></tr></thead>
+        <tbody>
+          {% for r in recent %}
+          <tr>
+            <td>{{ r.ts }}</td>
+            <td>{{ r.label }}</td>
+            <td>{{ (r.probability * 100)|round(1) }}%</td>
+            <td>{{ r.trend }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  </body>
+</html>
