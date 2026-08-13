@@ -1,9 +1,9 @@
 document.addEventListener('DOMContentLoaded', function(){
-  // Simple interaction: click faucet to toggle a pulse animation
-  const faucet = document.querySelector('.faucet-svg');
-  if(!faucet) return;
-  faucet.addEventListener('click', ()=>{
-    faucet.classList.add('pulse');
-    setTimeout(()=> faucet.classList.remove('pulse'), 600);
+  // Interactividad simple: hacer clic en el caño para activar animación de pulso
+  const caño = document.querySelector('.faucet-svg');
+  if(!caño) return;
+  caño.addEventListener('click', ()=>{
+    caño.classList.add('pulse');
+    setTimeout(()=> caño.classList.remove('pulse'), 600);
   });
 });

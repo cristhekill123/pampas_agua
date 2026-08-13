@@ -1,28 +1,28 @@
 from flask import Flask, render_template, request, redirect, url_for
-from model import PerceptronModel
-from db import init_db, save_prediction, list_recent
+from model import ModeloPerceptron
+from db import inicializar_bd, guardar_prediccion, obtener_recientes
 
 import os
 
-app = Flask(__name__, template_folder='templates')
+aplicacion = Flask(__name__, template_folder='templates')
 
-MODEL = PerceptronModel()
+MODELO = ModeloPerceptron()
 
 # Inicializar la base de datos inmediatamente (compatibilidad con Flask 3+)
-init_db()
+inicializar_bd()
 
-# Etiquetas de features en español para la plantilla
-FEATURE_LABELS = {
-    'rainfall': 'Lluvia (mm)',
-    'temperature': 'Temperatura (°C)',
-    'reservoir_level': 'Nivel del reservorio (%)',
-    'days_since_rain': 'Días sin lluvia',
-    'consumption': 'Consumo estimado',
-    'soil_moisture': 'Humedad del suelo (%)'
+# Etiquetas de características en español para la plantilla
+ETIQUETAS_CARACTERISTICAS = {
+    'lluvia': 'Lluvia (mm)',
+    'temperatura': 'Temperatura (°C)',
+    'nivel_reservorio': 'Nivel del reservorio (%)',
+    'dias_sin_lluvia': 'Días sin lluvia',
+    'consumo': 'Consumo estimado',
+    'humedad_suelo': 'Humedad del suelo (%)'
 }
 
-# Etiquetas amigables para mostrar estado al usuario
-DISPLAY_LABELS = {
+# Etiquetas amigables para mostrar estado al usuario (etiqueta del modelo -> descripción visual)
+ETIQUETAS_VISUALES = {
     'CRÍTICA': 'Caño cerrado',
     'CRITICA': 'Caño cerrado',
     'BAJA': 'Chorro corto',
@@ -30,50 +30,62 @@ DISPLAY_LABELS = {
     'ABUNDANTE': 'Flujo abundante'
 }
 
-@app.route('/', methods=['GET', 'POST'])
-def index():
-    result = None
+@aplicacion.route('/', methods=['GET', 'POST'])
+def indice():
+    resultado = None
     if request.method == 'POST':
-        # leer inputs del formulario
-        inputs = {
-            'rainfall': float(request.form.get('rainfall', 0.0)),
-            'temperature': float(request.form.get('temperature', 20.0)),
-            'reservoir_level': float(request.form.get('reservoir_level', 50.0)),
-            'days_since_rain': float(request.form.get('days_since_rain', 0)),
-            'consumption': int(request.form.get('consumption', 1)),
-            'soil_moisture': float(request.form.get('soil_moisture', 50.0)),
+        # Leer inputs del formulario
+        entradas = {
+            'lluvia': float(request.form.get('lluvia', 0.0)),
+            'temperatura': float(request.form.get('temperatura', 20.0)),
+            'nivel_reservorio': float(request.form.get('nivel_reservorio', 50.0)),
+            'dias_sin_lluvia': float(request.form.get('dias_sin_lluvia', 0)),
+            'consumo': int(request.form.get('consumo', 1)),
+            'humedad_suelo': float(request.form.get('humedad_suelo', 50.0)),
         }
 
-        result = MODEL.predict(inputs)
-        # persistir predicción
-        save_prediction(result['inputs'], result['label'], result['probability'], result['trend'])
+        resultado = MODELO.predecir(entradas)
+        # Persistir predicción en la base de datos
+        guardar_prediccion(resultado['entradas'], resultado['etiqueta'], resultado['probabilidad'], resultado['tendencia'])
 
-    recent = list_recent(10)
-    # Map label to a visual flow state for the UI
-    flow_state = None
-    if result:
-        lbl = result.get('label','').upper()
-        if lbl == 'CRÍTICA' or lbl == 'CRITICA':
-            flow_state = 'closed'
-        elif lbl == 'BAJA':
-            flow_state = 'short'
-        elif lbl == 'NORMAL':
-            flow_state = 'flow'
-        elif lbl == 'ABUNDANTE':
-            flow_state = 'abundant'
+    recientes = obtener_recientes(10)
+    
+    # Mapear etiqueta a estado visual para la UI (caño + piscina)
+    estado_caño = None
+    if resultado:
+        etiqueta = resultado.get('etiqueta','').upper()
+        if etiqueta == 'CRÍTICA' or etiqueta == 'CRITICA':
+            estado_caño = 'cerrado'
+        elif etiqueta == 'BAJA':
+            estado_caño = 'corto'
+        elif etiqueta == 'NORMAL':
+            estado_caño = 'flujo'
+        elif etiqueta == 'ABUNDANTE':
+            estado_caño = 'abundante'
         else:
-            flow_state = 'flow'
-        # etiqueta legible y nivel de "piscina" basado en probabilidad
-        display_label = DISPLAY_LABELS.get(lbl, result.get('label'))
-        pool_level = int(result.get('probability', 0.0) * 100)
-        # permitir un mínimo visible cuando hay algo
-        if pool_level < 5 and flow_state != 'closed':
-            pool_level = 5
+            estado_caño = 'flujo'
+        
+        # Etiqueta legible y nivel de "piscina" basado en probabilidad
+        etiqueta_visual = ETIQUETAS_VISUALES.get(etiqueta, resultado.get('etiqueta'))
+        nivel_piscina = int(resultado.get('probabilidad', 0.0) * 100)
+        
+        # Permitir un mínimo visible cuando hay algo (excepto cuando está cerrado)
+        if nivel_piscina < 5 and estado_caño != 'cerrado':
+            nivel_piscina = 5
     else:
-        display_label = None
-        pool_level = 0
-    return render_template('index.html', result=result, recent=recent, feature_labels=FEATURE_LABELS, flow_state=flow_state, display_label=display_label, pool_level=pool_level)
+        etiqueta_visual = None
+        nivel_piscina = 0
+    
+    return render_template(
+        'index.html', 
+        resultado=resultado, 
+        recientes=recientes, 
+        etiquetas_caracteristicas=ETIQUETAS_CARACTERISTICAS, 
+        estado_caño=estado_caño, 
+        etiqueta_visual=etiqueta_visual, 
+        nivel_piscina=nivel_piscina
+    )
 
 if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5000))
-    app.run(host='0.0.0.0', port=port, debug=True)
+    puerto = int(os.environ.get('PORT', 5000))
+    aplicacion.run(host='0.0.0.0', port=puerto, debug=True)

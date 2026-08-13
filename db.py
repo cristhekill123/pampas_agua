@@ -2,41 +2,56 @@ import sqlite3
 import json
 from pathlib import Path
 
-DB_PATH = Path(__file__).parent / 'pampas_agua.db'
+# Ruta de la base de datos SQLite local
+RUTA_BD = Path(__file__).parent / 'pampas_agua.db'
 
-def init_db():
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    c.execute('''
-    CREATE TABLE IF NOT EXISTS predictions (
+def inicializar_bd():
+    """Crea la tabla de predicciones si no existe"""
+    conexion = sqlite3.connect(RUTA_BD)
+    cursor = conexion.cursor()
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS predicciones (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         ts DATETIME DEFAULT CURRENT_TIMESTAMP,
-        inputs TEXT,
-        label TEXT,
-        probability REAL,
-        trend TEXT
+        entradas TEXT,
+        etiqueta TEXT,
+        probabilidad REAL,
+        tendencia TEXT
     )
     ''')
-    conn.commit()
-    conn.close()
+    conexion.commit()
+    conexion.close()
 
-def save_prediction(inputs: dict, label: str, probability: float, trend: str):
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    c.execute('INSERT INTO predictions (inputs, label, probability, trend) VALUES (?, ?, ?, ?)',
-              (json.dumps(inputs), label, float(probability), trend))
-    conn.commit()
-    conn.close()
+def guardar_prediccion(entradas: dict, etiqueta: str, probabilidad: float, tendencia: str):
+    """Guarda una predicción en la base de datos"""
+    conexion = sqlite3.connect(RUTA_BD)
+    cursor = conexion.cursor()
+    cursor.execute(
+        'INSERT INTO predicciones (entradas, etiqueta, probabilidad, tendencia) VALUES (?, ?, ?, ?)',
+        (json.dumps(entradas), etiqueta, float(probabilidad), tendencia)
+    )
+    conexion.commit()
+    conexion.close()
 
-def list_recent(limit=50):
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    c.execute('SELECT id, ts, inputs, label, probability, trend FROM predictions ORDER BY ts DESC LIMIT ?', (limit,))
-    rows = c.fetchall()
-    conn.close()
-    results = []
-    for r in rows:
-        results.append({
-            'id': r[0], 'ts': r[1], 'inputs': json.loads(r[2]), 'label': r[3], 'probability': r[4], 'trend': r[5]
+def obtener_recientes(limite=50):
+    """Obtiene las predicciones más recientes"""
+    conexion = sqlite3.connect(RUTA_BD)
+    cursor = conexion.cursor()
+    cursor.execute(
+        'SELECT id, ts, entradas, etiqueta, probabilidad, tendencia FROM predicciones ORDER BY ts DESC LIMIT ?', 
+        (limite,)
+    )
+    filas = cursor.fetchall()
+    conexion.close()
+    
+    resultados = []
+    for fila in filas:
+        resultados.append({
+            'id': fila[0], 
+            'ts': fila[1], 
+            'entradas': json.loads(fila[2]), 
+            'etiqueta': fila[3], 
+            'probabilidad': fila[4], 
+            'tendencia': fila[5]
         })
-    return results
+    return resultados

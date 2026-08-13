@@ -1,5 +1,5 @@
-from db import init_db
+from db import inicializar_bd
 
 if __name__ == '__main__':
-    init_db()
+    inicializar_bd()
     print('Base de datos inicializada: pampas_agua.db')
